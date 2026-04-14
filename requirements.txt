@@ -1,0 +1,44 @@
+# ── Core Framework ────────────────────────────────────────────────
+Django==4.2.13
+djangorestframework==3.15.1
+djangorestframework-simplejwt==5.3.1
+
+# ── API Utilities ─────────────────────────────────────────────────
+django-filter==24.2
+drf-spectacular==0.27.2
+django-cors-headers==4.3.1
+
+# ── Database ──────────────────────────────────────────────────────
+psycopg2-binary==2.9.9
+
+# ── Caching ───────────────────────────────────────────────────────
+django-redis==5.4.0
+redis==5.0.3
+
+# ── Configuration ─────────────────────────────────────────────────
+python-decouple==3.8
+
+# ── File Handling ─────────────────────────────────────────────────
+Pillow==10.3.0
+
+# ── Logging ───────────────────────────────────────────────────────
+python-json-logger==2.0.7
+
+# ── Production Server ─────────────────────────────────────────────
+gunicorn==22.0.0
+whitenoise==6.7.0
+
+# ── Testing ───────────────────────────────────────────────────────
+pytest==8.2.2
+pytest-django==4.8.0
+pytest-cov==5.0.0
+factory-boy==3.3.0
+coverage==7.5.1
+
+# ── Load Testing ──────────────────────────────────────────────────
+locust==2.29.1
+
+# ── Code Quality ──────────────────────────────────────────────────
+black==24.4.2
+flake8==7.0.0
+isort==5.13.2

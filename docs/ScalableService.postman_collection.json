@@ -1,0 +1,559 @@
+{
+  "info": {
+    "name": "Scalable Service API v2.0",
+    "description": "# Role-Based Team & Task Management System\n\n## Interview Demo Flow (30 seconds)\n1. Run **Login (Manager)** — token auto-saved\n2. **GET /tasks/stats/** — live dashboard\n3. **GET /tasks/?status=pending&priority=critical** — filtering\n4. **POST /tasks/** — create task, watch 201 Created\n5. **PATCH /tasks/{id}/assign/** — reassign to employee\n6. Run **Login (Employee)** — switch token\n7. **GET /tasks/** — employee sees ONLY their own tasks\n8. **GET /notifications/** — sees Task Assigned notification\n9. **GET /users/** — 403 Forbidden (RBAC working live)\n\n## Credentials (after `make seed`)\n| Role | Email | Password |\n|------|-------|----------|\n| Admin | admin@company.com | Admin@1234 |\n| Manager | priya@company.com | Manager@1234 |\n| Employee | ananya@company.com | Employee@1234 |",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url",      "value": "http://127.0.0.1:8000",  "type": "string" },
+    { "key": "access_token",  "value": "PASTE_OR_RUN_LOGIN",      "type": "string" },
+    { "key": "refresh_token", "value": "",                         "type": "string" },
+    { "key": "project_id",    "value": "1",                        "type": "string" },
+    { "key": "task_id",       "value": "1",                        "type": "string" },
+    { "key": "user_id",       "value": "1",                        "type": "string" },
+    { "key": "comment_id",    "value": "1",                        "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "1. Authentication",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type","value": "application/json"}],
+            "url": {"raw": "{{base_url}}/api/v1/auth/register/", "host": ["{{base_url}}"], "path": ["api","v1","auth","register",""]},
+            "body": {"mode": "raw","raw": "{\n  \"email\": \"newuser@demo.com\",\n  \"first_name\": \"New\",\n  \"last_name\": \"User\",\n  \"password\": \"Secure@1234\",\n  \"password_confirm\": \"Secure@1234\"\n}"}
+          }
+        },
+        {
+          "name": "Login (Manager) ★ START HERE",
+          "event": [{"listen": "test","script": {"exec": ["var json = pm.response.json();","pm.collectionVariables.set('access_token', json.access);","pm.collectionVariables.set('refresh_token', json.refresh);","pm.test('200 OK', () => pm.response.to.have.status(200));","pm.test('Has access token', () => pm.expect(json.access).to.be.a('string'));","pm.test('Role is manager', () => pm.expect(json.user.role).to.equal('manager'));","console.log('✅ Logged in as:', json.user.full_name, '|', json.user.role);"]}}],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type","value": "application/json"}],
+            "url": {"raw": "{{base_url}}/api/v1/auth/login/","host": ["{{base_url}}"],"path": ["api","v1","auth","login",""]},
+            "body": {"mode": "raw","raw": "{\n  \"email\": \"priya@company.com\",\n  \"password\": \"Manager@1234\"\n}"}
+          }
+        },
+        {
+          "name": "Login (Admin)",
+          "event": [{"listen": "test","script": {"exec": ["var json = pm.response.json();","pm.collectionVariables.set('access_token', json.access);","pm.collectionVariables.set('refresh_token', json.refresh);","console.log('✅ Logged in as Admin:', json.user.email);"]}}],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type","value": "application/json"}],
+            "url": {"raw": "{{base_url}}/api/v1/auth/login/","host": ["{{base_url}}"],"path": ["api","v1","auth","login",""]},
+            "body": {"mode": "raw","raw": "{\n  \"email\": \"admin@company.com\",\n  \"password\": \"Admin@1234\"\n}"}
+          }
+        },
+        {
+          "name": "Login (Employee)",
+          "event": [{"listen": "test","script": {"exec": ["var json = pm.response.json();","pm.collectionVariables.set('access_token', json.access);","pm.collectionVariables.set('refresh_token', json.refresh);","console.log('✅ Logged in as Employee:', json.user.email);"]}}],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type","value": "application/json"}],
+            "url": {"raw": "{{base_url}}/api/v1/auth/login/","host": ["{{base_url}}"],"path": ["api","v1","auth","login",""]},
+            "body": {"mode": "raw","raw": "{\n  \"email\": \"ananya@company.com\",\n  \"password\": \"Employee@1234\"\n}"}
+          }
+        },
+        {
+          "name": "Me — Current User Profile",
+          "event": [{"listen": "test","script": {"exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));","pm.test('Has email', () => pm.expect(pm.response.json().email).to.be.a('string'));"]}}],
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"}],
+            "url": {"raw": "{{base_url}}/api/v1/auth/me/","host": ["{{base_url}}"],"path": ["api","v1","auth","me",""]}
+          }
+        },
+        {
+          "name": "Me — Update Profile",
+          "request": {
+            "method": "PATCH",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"},{"key": "Content-Type","value": "application/json"}],
+            "url": {"raw": "{{base_url}}/api/v1/auth/me/","host": ["{{base_url}}"],"path": ["api","v1","auth","me",""]},
+            "body": {"mode": "raw","raw": "{\n  \"department\": \"Platform Engineering\",\n  \"bio\": \"Senior Backend Engineer focused on scalable APIs.\"\n}"}
+          }
+        },
+        {
+          "name": "Refresh Token",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type","value": "application/json"}],
+            "url": {"raw": "{{base_url}}/api/v1/auth/token/refresh/","host": ["{{base_url}}"],"path": ["api","v1","auth","token","refresh",""]},
+            "body": {"mode": "raw","raw": "{\n  \"refresh\": \"{{refresh_token}}\"\n}"}
+          }
+        },
+        {
+          "name": "Logout (Blacklist Token)",
+          "event": [{"listen": "test","script": {"exec": ["pm.test('200 OK - Token blacklisted', () => pm.response.to.have.status(200));"]}}],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"},{"key": "Content-Type","value": "application/json"}],
+            "url": {"raw": "{{base_url}}/api/v1/auth/logout/","host": ["{{base_url}}"],"path": ["api","v1","auth","logout",""]},
+            "body": {"mode": "raw","raw": "{\n  \"refresh\": \"{{refresh_token}}\"\n}"}
+          }
+        },
+        {
+          "name": "Change Password",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"},{"key": "Content-Type","value": "application/json"}],
+            "url": {"raw": "{{base_url}}/api/v1/auth/change-password/","host": ["{{base_url}}"],"path": ["api","v1","auth","change-password",""]},
+            "body": {"mode": "raw","raw": "{\n  \"old_password\": \"Manager@1234\",\n  \"new_password\": \"NewSecure@5678\",\n  \"new_password_confirm\": \"NewSecure@5678\"\n}"}
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Users",
+      "item": [
+        {
+          "name": "List All Users (Manager+)",
+          "event": [{"listen": "test","script": {"exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));","var json = pm.response.json();","pm.test('Paginated response', () => pm.expect(json).to.have.property('results'));","if (json.results.length > 0) pm.collectionVariables.set('user_id', json.results[0].id);"]}}],
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"}],
+            "url": {"raw": "{{base_url}}/api/v1/users/","host": ["{{base_url}}"],"path": ["api","v1","users",""]}
+          }
+        },
+        {
+          "name": "List Users — Filter by Role",
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"}],
+            "url": {"raw": "{{base_url}}/api/v1/users/?role=employee","host": ["{{base_url}}"],"path": ["api","v1","users",""],"query": [{"key":"role","value":"employee"}]}
+          }
+        },
+        {
+          "name": "Get User Detail + Task Count",
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"}],
+            "url": {"raw": "{{base_url}}/api/v1/users/{{user_id}}/","host": ["{{base_url}}"],"path": ["api","v1","users","{{user_id}}",""]}
+          }
+        },
+        {
+          "name": "Get User's Tasks",
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"}],
+            "url": {"raw": "{{base_url}}/api/v1/users/{{user_id}}/tasks/","host": ["{{base_url}}"],"path": ["api","v1","users","{{user_id}}","tasks",""]}
+          }
+        },
+        {
+          "name": "Deactivate User (Admin only)",
+          "event": [{"listen": "test","script": {"exec": ["pm.test('200 OK — Soft deleted', () => pm.response.to.have.status(200));"]}}],
+          "request": {
+            "method": "DELETE",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"}],
+            "url": {"raw": "{{base_url}}/api/v1/users/{{user_id}}/","host": ["{{base_url}}"],"path": ["api","v1","users","{{user_id}}",""]}
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Projects",
+      "item": [
+        {
+          "name": "List Projects (Role-Scoped)",
+          "event": [{"listen": "test","script": {"exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));","var json = pm.response.json();","if (json.results && json.results.length > 0) pm.collectionVariables.set('project_id', json.results[0].id);","console.log('Projects visible:', json.count);"]}}],
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"}],
+            "url": {"raw": "{{base_url}}/api/v1/projects/","host": ["{{base_url}}"],"path": ["api","v1","projects",""]}
+          }
+        },
+        {
+          "name": "Filter — Active Projects",
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"}],
+            "url": {"raw": "{{base_url}}/api/v1/projects/?status=active","host": ["{{base_url}}"],"path": ["api","v1","projects",""],"query": [{"key":"status","value":"active"}]}
+          }
+        },
+        {
+          "name": "Get Project Detail (with tasks preview)",
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"}],
+            "url": {"raw": "{{base_url}}/api/v1/projects/{{project_id}}/","host": ["{{base_url}}"],"path": ["api","v1","projects","{{project_id}}",""]}
+          }
+        },
+        {
+          "name": "Create Project",
+          "event": [{"listen": "test","script": {"exec": ["pm.test('201 Created', () => pm.response.to.have.status(201));","pm.collectionVariables.set('project_id', pm.response.json().id);","console.log('Created project ID:', pm.response.json().id);"]}}],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"},{"key": "Content-Type","value": "application/json"}],
+            "url": {"raw": "{{base_url}}/api/v1/projects/","host": ["{{base_url}}"],"path": ["api","v1","projects",""]},
+            "body": {"mode": "raw","raw": "{\n  \"name\": \"Interview Demo Project\",\n  \"description\": \"Live demo project created during technical interview.\",\n  \"status\": \"active\",\n  \"start_date\": \"2026-04-01\",\n  \"end_date\": \"2026-12-31\"\n}"}
+          }
+        },
+        {
+          "name": "Update Project Status",
+          "request": {
+            "method": "PATCH",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"},{"key": "Content-Type","value": "application/json"}],
+            "url": {"raw": "{{base_url}}/api/v1/projects/{{project_id}}/","host": ["{{base_url}}"],"path": ["api","v1","projects","{{project_id}}",""]},
+            "body": {"mode": "raw","raw": "{\n  \"status\": \"on_hold\",\n  \"description\": \"Updated description — on hold pending budget approval.\"\n}"}
+          }
+        },
+        {
+          "name": "Add Member to Project",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"},{"key": "Content-Type","value": "application/json"}],
+            "url": {"raw": "{{base_url}}/api/v1/projects/{{project_id}}/members/add/","host": ["{{base_url}}"],"path": ["api","v1","projects","{{project_id}}","members","add",""]},
+            "body": {"mode": "raw","raw": "{\n  \"user_id\": {{user_id}}\n}"}
+          }
+        },
+        {
+          "name": "Remove Member from Project",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"},{"key": "Content-Type","value": "application/json"}],
+            "url": {"raw": "{{base_url}}/api/v1/projects/{{project_id}}/members/remove/","host": ["{{base_url}}"],"path": ["api","v1","projects","{{project_id}}","members","remove",""]},
+            "body": {"mode": "raw","raw": "{\n  \"user_id\": {{user_id}}\n}"}
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Tasks — Core CRUD",
+      "item": [
+        {
+          "name": "List All Tasks",
+          "event": [{"listen": "test","script": {"exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));","var json = pm.response.json();","if (json.results && json.results.length > 0) pm.collectionVariables.set('task_id', json.results[0].id);","console.log('Total tasks:', json.count);"]}}],
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"}],
+            "url": {"raw": "{{base_url}}/api/v1/tasks/","host": ["{{base_url}}"],"path": ["api","v1","tasks",""]}
+          }
+        },
+        {
+          "name": "Get Task Detail (comments + attachments)",
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"}],
+            "url": {"raw": "{{base_url}}/api/v1/tasks/{{task_id}}/","host": ["{{base_url}}"],"path": ["api","v1","tasks","{{task_id}}",""]}
+          }
+        },
+        {
+          "name": "Create Task",
+          "event": [{"listen": "test","script": {"exec": ["pm.test('201 Created', () => pm.response.to.have.status(201));","pm.collectionVariables.set('task_id', pm.response.json().id);","console.log('Created task ID:', pm.response.json().id);"]}}],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"},{"key": "Content-Type","value": "application/json"}],
+            "url": {"raw": "{{base_url}}/api/v1/tasks/","host": ["{{base_url}}"],"path": ["api","v1","tasks",""]},
+            "body": {"mode": "raw","raw": "{\n  \"title\": \"Implement rate limiting middleware\",\n  \"description\": \"Add request throttling: 200/min user, 30/min anon.\",\n  \"status\": \"pending\",\n  \"priority\": \"high\",\n  \"project\": {{project_id}},\n  \"deadline\": \"2026-12-01T12:00:00Z\",\n  \"estimated_hours\": 4.0\n}"}
+          }
+        },
+        {
+          "name": "Update Task (partial)",
+          "request": {
+            "method": "PATCH",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"},{"key": "Content-Type","value": "application/json"}],
+            "url": {"raw": "{{base_url}}/api/v1/tasks/{{task_id}}/","host": ["{{base_url}}"],"path": ["api","v1","tasks","{{task_id}}",""]},
+            "body": {"mode": "raw","raw": "{\n  \"priority\": \"critical\",\n  \"description\": \"Updated: also add login endpoint throttling.\"\n}"}
+          }
+        },
+        {
+          "name": "Delete Task",
+          "event": [{"listen": "test","script": {"exec": ["pm.test('204 No Content', () => pm.response.to.have.status(204));"]}}],
+          "request": {
+            "method": "DELETE",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"}],
+            "url": {"raw": "{{base_url}}/api/v1/tasks/{{task_id}}/","host": ["{{base_url}}"],"path": ["api","v1","tasks","{{task_id}}",""]}
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Tasks — Filtering ★ SHOW THIS",
+      "item": [
+        {
+          "name": "Filter — Pending + Critical",
+          "event": [{"listen": "test","script": {"exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));","pm.test('All results are pending+critical', () => {  var results = pm.response.json().results;  results.forEach(t => {    pm.expect(t.status).to.equal('pending');    pm.expect(t.priority).to.equal('critical');  });});"]}}],
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"}],
+            "url": {"raw": "{{base_url}}/api/v1/tasks/?status=pending&priority=critical","host": ["{{base_url}}"],"path": ["api","v1","tasks",""],"query": [{"key":"status","value":"pending"},{"key":"priority","value":"critical"}]}
+          }
+        },
+        {
+          "name": "Filter — Overdue Tasks",
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"}],
+            "url": {"raw": "{{base_url}}/api/v1/tasks/?is_overdue=true","host": ["{{base_url}}"],"path": ["api","v1","tasks",""],"query": [{"key":"is_overdue","value":"true"}]}
+          }
+        },
+        {
+          "name": "Filter — Unassigned Tasks",
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"}],
+            "url": {"raw": "{{base_url}}/api/v1/tasks/?unassigned=true","host": ["{{base_url}}"],"path": ["api","v1","tasks",""],"query": [{"key":"unassigned","value":"true"}]}
+          }
+        },
+        {
+          "name": "Filter — By Project",
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"}],
+            "url": {"raw": "{{base_url}}/api/v1/tasks/?project={{project_id}}","host": ["{{base_url}}"],"path": ["api","v1","tasks",""],"query": [{"key":"project","value":"{{project_id}}"}]}
+          }
+        },
+        {
+          "name": "Search + Order",
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"}],
+            "url": {"raw": "{{base_url}}/api/v1/tasks/?search=deploy&ordering=-created_at","host": ["{{base_url}}"],"path": ["api","v1","tasks",""],"query": [{"key":"search","value":"deploy"},{"key":"ordering","value":"-created_at"}]}
+          }
+        },
+        {
+          "name": "My Tasks Only",
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"}],
+            "url": {"raw": "{{base_url}}/api/v1/tasks/mine/","host": ["{{base_url}}"],"path": ["api","v1","tasks","mine",""]}
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Tasks — Actions ★ SHOW THIS",
+      "item": [
+        {
+          "name": "Update Status (Employee can do this)",
+          "event": [{"listen": "test","script": {"exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));","pm.test('Status updated', () => pm.expect(pm.response.json().status).to.equal('in_progress'));"]}}],
+          "request": {
+            "method": "PATCH",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"},{"key": "Content-Type","value": "application/json"}],
+            "url": {"raw": "{{base_url}}/api/v1/tasks/{{task_id}}/status/","host": ["{{base_url}}"],"path": ["api","v1","tasks","{{task_id}}","status",""]},
+            "body": {"mode": "raw","raw": "{\n  \"status\": \"in_progress\"\n}"}
+          }
+        },
+        {
+          "name": "Complete Task + Log Hours",
+          "event": [{"listen": "test","script": {"exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));","pm.test('completed_at set', () => pm.expect(pm.response.json().completed_at).to.not.be.null);"]}}],
+          "request": {
+            "method": "PATCH",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"},{"key": "Content-Type","value": "application/json"}],
+            "url": {"raw": "{{base_url}}/api/v1/tasks/{{task_id}}/status/","host": ["{{base_url}}"],"path": ["api","v1","tasks","{{task_id}}","status",""]},
+            "body": {"mode": "raw","raw": "{\n  \"status\": \"completed\",\n  \"actual_hours\": 5.5\n}"}
+          }
+        },
+        {
+          "name": "Reassign Task (Manager+)",
+          "event": [{"listen": "test","script": {"exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));","pm.test('assigned_to set', () => pm.expect(pm.response.json().assigned_to).to.not.be.null);"]}}],
+          "request": {
+            "method": "PATCH",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"},{"key": "Content-Type","value": "application/json"}],
+            "url": {"raw": "{{base_url}}/api/v1/tasks/{{task_id}}/assign/","host": ["{{base_url}}"],"path": ["api","v1","tasks","{{task_id}}","assign",""]},
+            "body": {"mode": "raw","raw": "{\n  \"assigned_to_id\": {{user_id}}\n}"}
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Tasks — Comments & Attachments",
+      "item": [
+        {
+          "name": "List Comments",
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"}],
+            "url": {"raw": "{{base_url}}/api/v1/tasks/{{task_id}}/comments/","host": ["{{base_url}}"],"path": ["api","v1","tasks","{{task_id}}","comments",""]}
+          }
+        },
+        {
+          "name": "Add Comment",
+          "event": [{"listen": "test","script": {"exec": ["pm.test('201 Created', () => pm.response.to.have.status(201));","pm.collectionVariables.set('comment_id', pm.response.json().id);"]}}],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"},{"key": "Content-Type","value": "application/json"}],
+            "url": {"raw": "{{base_url}}/api/v1/tasks/{{task_id}}/comments/","host": ["{{base_url}}"],"path": ["api","v1","tasks","{{task_id}}","comments",""]},
+            "body": {"mode": "raw","raw": "{\n  \"body\": \"Progress update: blocked on DB schema review — ETA tomorrow.\"\n}"}
+          }
+        },
+        {
+          "name": "Edit Comment",
+          "request": {
+            "method": "PATCH",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"},{"key": "Content-Type","value": "application/json"}],
+            "url": {"raw": "{{base_url}}/api/v1/tasks/{{task_id}}/comments/{{comment_id}}/","host": ["{{base_url}}"],"path": ["api","v1","tasks","{{task_id}}","comments","{{comment_id}}",""]},
+            "body": {"mode": "raw","raw": "{\n  \"body\": \"Edited: unblocked — schema approved. Starting implementation now.\"\n}"}
+          }
+        },
+        {
+          "name": "Delete Comment",
+          "request": {
+            "method": "DELETE",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"}],
+            "url": {"raw": "{{base_url}}/api/v1/tasks/{{task_id}}/comments/{{comment_id}}/","host": ["{{base_url}}"],"path": ["api","v1","tasks","{{task_id}}","comments","{{comment_id}}",""]}
+          }
+        },
+        {
+          "name": "List Attachments",
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"}],
+            "url": {"raw": "{{base_url}}/api/v1/tasks/{{task_id}}/attachments/","host": ["{{base_url}}"],"path": ["api","v1","tasks","{{task_id}}","attachments",""]}
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Dashboard & Stats ★ SHOW THIS",
+      "item": [
+        {
+          "name": "Task Statistics — Full Org",
+          "event": [{"listen": "test","script": {"exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));","var json = pm.response.json();","pm.test('Has all stat fields', () => {  pm.expect(json).to.have.property('total');  pm.expect(json).to.have.property('overdue');  pm.expect(json).to.have.property('completion_rate');  pm.expect(json).to.have.property('by_status');  pm.expect(json).to.have.property('by_priority');});","console.log('Stats:', JSON.stringify(json, null, 2));"]}}],
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"}],
+            "url": {"raw": "{{base_url}}/api/v1/tasks/stats/","host": ["{{base_url}}"],"path": ["api","v1","tasks","stats",""]}
+          }
+        },
+        {
+          "name": "Task Statistics — Per Project",
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"}],
+            "url": {"raw": "{{base_url}}/api/v1/tasks/stats/?project={{project_id}}","host": ["{{base_url}}"],"path": ["api","v1","tasks","stats",""],"query": [{"key":"project","value":"{{project_id}}"}]}
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. Notifications",
+      "item": [
+        {
+          "name": "My Notification Feed",
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"}],
+            "url": {"raw": "{{base_url}}/api/v1/notifications/","host": ["{{base_url}}"],"path": ["api","v1","notifications",""]}
+          }
+        },
+        {
+          "name": "Unread Only",
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"}],
+            "url": {"raw": "{{base_url}}/api/v1/notifications/?is_read=false","host": ["{{base_url}}"],"path": ["api","v1","notifications",""],"query": [{"key":"is_read","value":"false"}]}
+          }
+        },
+        {
+          "name": "Unread Count (badge)",
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"}],
+            "url": {"raw": "{{base_url}}/api/v1/notifications/unread-count/","host": ["{{base_url}}"],"path": ["api","v1","notifications","unread-count",""]}
+          }
+        },
+        {
+          "name": "Mark All Read",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"},{"key": "Content-Type","value": "application/json"}],
+            "url": {"raw": "{{base_url}}/api/v1/notifications/mark-read/","host": ["{{base_url}}"],"path": ["api","v1","notifications","mark-read",""]},
+            "body": {"mode": "raw","raw": "{}"}
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Activity Log (Admin only)",
+      "item": [
+        {
+          "name": "Full Audit Trail",
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"}],
+            "url": {"raw": "{{base_url}}/api/v1/activity/","host": ["{{base_url}}"],"path": ["api","v1","activity",""]}
+          }
+        },
+        {
+          "name": "Filter by Method",
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"}],
+            "url": {"raw": "{{base_url}}/api/v1/activity/?method=POST","host": ["{{base_url}}"],"path": ["api","v1","activity",""],"query": [{"key":"method","value":"POST"}]}
+          }
+        },
+        {
+          "name": "My Activity",
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"}],
+            "url": {"raw": "{{base_url}}/api/v1/activity/mine/","host": ["{{base_url}}"],"path": ["api","v1","activity","mine",""]}
+          }
+        }
+      ]
+    },
+    {
+      "name": "11. RBAC Demo ★ SHOW THIS LIVE",
+      "item": [
+        {
+          "name": "STEP 1 — Login as Manager",
+          "event": [{"listen": "test","script": {"exec": ["var json = pm.response.json();","pm.collectionVariables.set('access_token', json.access);","pm.test('Manager logged in', () => pm.expect(json.user.role).to.equal('manager'));"]}}],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type","value": "application/json"}],
+            "url": {"raw": "{{base_url}}/api/v1/auth/login/","host": ["{{base_url}}"],"path": ["api","v1","auth","login",""]},
+            "body": {"mode": "raw","raw": "{\n  \"email\": \"priya@company.com\",\n  \"password\": \"Manager@1234\"\n}"}
+          }
+        },
+        {
+          "name": "STEP 2 — Manager sees ALL tasks",
+          "event": [{"listen": "test","script": {"exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));","console.log('Manager sees', pm.response.json().count, 'tasks');"]}}],
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"}],
+            "url": {"raw": "{{base_url}}/api/v1/tasks/","host": ["{{base_url}}"],"path": ["api","v1","tasks",""]}
+          }
+        },
+        {
+          "name": "STEP 3 — Login as Employee",
+          "event": [{"listen": "test","script": {"exec": ["var json = pm.response.json();","pm.collectionVariables.set('access_token', json.access);","pm.test('Employee logged in', () => pm.expect(json.user.role).to.equal('employee'));"]}}],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type","value": "application/json"}],
+            "url": {"raw": "{{base_url}}/api/v1/auth/login/","host": ["{{base_url}}"],"path": ["api","v1","auth","login",""]},
+            "body": {"mode": "raw","raw": "{\n  \"email\": \"ananya@company.com\",\n  \"password\": \"Employee@1234\"\n}"}
+          }
+        },
+        {
+          "name": "STEP 4 — Employee sees ONLY own tasks",
+          "event": [{"listen": "test","script": {"exec": ["pm.test('200 OK — data isolated', () => pm.response.to.have.status(200));","console.log('Employee sees only', pm.response.json().count, 'tasks (their own)');"]}}],
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"}],
+            "url": {"raw": "{{base_url}}/api/v1/tasks/","host": ["{{base_url}}"],"path": ["api","v1","tasks",""]}
+          }
+        },
+        {
+          "name": "STEP 5 — Employee hits /users/ → 403 (RBAC enforced)",
+          "event": [{"listen": "test","script": {"exec": ["pm.test('403 Forbidden — RBAC working', () => pm.response.to.have.status(403));","console.log('✅ RBAC confirmed: Employee cannot list users');"]}}],
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"}],
+            "url": {"raw": "{{base_url}}/api/v1/users/","host": ["{{base_url}}"],"path": ["api","v1","users",""]}
+          }
+        },
+        {
+          "name": "STEP 6 — Employee hits /tasks/stats/ → 403",
+          "event": [{"listen": "test","script": {"exec": ["pm.test('403 Forbidden — Stats Manager only', () => pm.response.to.have.status(403));"]}}],
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization","value": "Bearer {{access_token}}"}],
+            "url": {"raw": "{{base_url}}/api/v1/tasks/stats/","host": ["{{base_url}}"],"path": ["api","v1","tasks","stats",""]}
+          }
+        }
+      ]
+    }
+  ]
+}
